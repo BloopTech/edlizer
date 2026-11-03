@@ -1,4 +1,5 @@
 import type { StructureResolver } from "sanity/structure";
+import { departments } from "../lib/departments";
 
 /**
  * Studio navigation. A single flat "Product" list gets unusable past a few
@@ -6,29 +7,7 @@ import type { StructureResolver } from "sanity/structure";
  * from day to day: what needs photographing, what has sold out, what is on
  * offer, and the full list by department.
  */
-const DEPARTMENTS = [
-  "Foundation",
-  "Face Primer",
-  "Setting Powder",
-  "Setting & Finishing Spray",
-  "Eyeshadow",
-  "Eye Lash Adhesive",
-  "Lipsticks",
-  "Lipstains",
-  "Lip Liners",
-  "Lip Gloss",
-  "Lip Care",
-  "Face Serums",
-  "Face Moisturizer",
-  "Face Toners",
-  "Face Wash or Cleanser",
-  "Suncare and Sunscreen",
-  "Skincare",
-  "Bath & Body",
-  "Brushes",
-  "Makeup",
-  "Makeup Wipes & Removers",
-];
+const DEPARTMENTS = departments;
 
 export const structure: StructureResolver = (S) => {
   /** Opens the one document of a singleton type straight in the editor. */

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown, Check, Search, X } from "lucide-react";
-import { departmentGroups, brandCounts } from "@/lib/products";
+import type { deriveBrandCounts, deriveDepartmentGroups } from "@/lib/products";
 
 export interface FilterState {
   departments: string[];
@@ -17,6 +17,9 @@ interface ShopFiltersProps {
   value: FilterState;
   onChange: (next: FilterState) => void;
   bounds: { min: number; max: number };
+  /** Category groups and brands, counted from the live catalogue. */
+  departmentGroups: ReturnType<typeof deriveDepartmentGroups>;
+  brandCounts: ReturnType<typeof deriveBrandCounts>;
   activeCount: number;
   onClear: () => void;
 }
@@ -108,6 +111,8 @@ export const ShopFilters: React.FC<ShopFiltersProps> = ({
   value,
   onChange,
   bounds,
+  departmentGroups,
+  brandCounts,
   activeCount,
   onClear,
 }) => {

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Check, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard, Product } from "./ProductCard";
-import { departmentGroups, priceBounds } from "@/lib/products";
+import { deriveBrandCounts, deriveDepartmentGroups, derivePriceBounds } from "@/lib/products";
 import { ShopFilters, FilterState } from "./ShopFilters";
 import { siteAssets } from "@/lib/assets";
 
@@ -26,10 +26,6 @@ const SORT_OPTIONS = [
 ] as const;
 
 type SortId = (typeof SORT_OPTIONS)[number]["id"];
-
-/** Round out to tidy steps so the range labels read well. */
-const CEILING = Math.ceil(priceBounds.max / 50) * 50;
-const FLOOR = Math.floor(priceBounds.min / 10) * 10;
 
 /** A removable chip describing one applied filter. */
 const Pill: React.FC<{ children: React.ReactNode; onRemove: () => void }> = ({
@@ -53,6 +49,15 @@ export const ShopCatalogue: React.FC<ShopCatalogueProps> = ({
   onToggleWishlist,
   wishlistIds = [],
 }) => {
+  // Everything below is counted from the live catalogue, so a category, brand
+  // or price added in the Studio shows up in the filters without a code change.
+  const departmentGroups = useMemo(() => deriveDepartmentGroups(products), [products]);
+  const brandCounts = useMemo(() => deriveBrandCounts(products), [products]);
+  const priceBounds = useMemo(() => derivePriceBounds(products), [products]);
+  // Round out to tidy steps so the range labels read well.
+  const CEILING = Math.ceil(priceBounds.max / 50) * 50;
+  const FLOOR = Math.floor(priceBounds.min / 10) * 10;
+
   const emptyFilters: FilterState = {
     departments:
       initialDepartment && initialDepartment !== "ALL" ? [initialDepartment] : [],
@@ -64,6 +69,22 @@ export const ShopCatalogue: React.FC<ShopCatalogueProps> = ({
   };
 
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
+
+  /*
+   * The catalogue arrives from Sanity after the first render, so the price
+   * range can widen. An untouched end of the range follows the new bound;
+   * otherwise a newly listed product priced above the old maximum would be
+   * filtered out before the shopper had chosen any price at all.
+   */
+  const [range, setRange] = useState({ min: FLOOR, max: CEILING });
+  if (range.min !== FLOOR || range.max !== CEILING) {
+    setRange({ min: FLOOR, max: CEILING });
+    setFilters((prev) => ({
+      ...prev,
+      minPrice: prev.minPrice === range.min ? FLOOR : Math.max(prev.minPrice, FLOOR),
+      maxPrice: prev.maxPrice === range.max ? CEILING : Math.min(prev.maxPrice, CEILING),
+    }));
+  }
   const [sortBy, setSortBy] = useState<SortId>("featured");
   const [sortOpen, setSortOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -140,6 +161,8 @@ export const ShopCatalogue: React.FC<ShopCatalogueProps> = ({
       value={filters}
       onChange={setFilters}
       bounds={{ min: FLOOR, max: CEILING }}
+      departmentGroups={departmentGroups}
+      brandCounts={brandCounts}
       activeCount={activeCount}
       onClear={clearAll}
     />

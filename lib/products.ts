@@ -1,4 +1,5 @@
 import { Product } from "@/components/ProductCard";
+import { DEPARTMENT_GROUPS, departments } from "./departments";
 
 /**
  * The Edlizer Beauty catalogue, transcribed from the store's product export
@@ -22,29 +23,7 @@ export function hasPhoto(product: Product): boolean {
 }
 
 /** Department taxonomy, in the order it should appear in the shop filters. */
-export const departments = [
-  "Foundation",
-  "Face Primer",
-  "Setting Powder",
-  "Setting & Finishing Spray",
-  "Eyeshadow",
-  "Lipsticks",
-  "Lipstains",
-  "Lip Liners",
-  "Lip Gloss",
-  "Lip Care",
-  "Face Serums",
-  "Face Moisturizer",
-  "Face Toners",
-  "Face Wash or Cleanser",
-  "Suncare and Sunscreen",
-  "Skincare",
-  "Bath & Body",
-  "Brushes",
-  "Makeup",
-  "Makeup Wipes & Removers",
-  "Eye Lash Adhesive",
-] as const;
+export { departments };
 
 type CatalogueEntry = Omit<Product, "image" | "category"> & {
   category?: string;
@@ -653,64 +632,40 @@ export const departmentCounts = departments
  * Departments grouped the way a shopper thinks about them, so the shop filter
  * can nest them instead of presenting one flat list of twenty-one checkboxes.
  */
-const DEPARTMENT_GROUPS: { group: string; departments: string[] }[] = [
-  {
-    group: "Complexion",
-    departments: [
-      "Foundation",
-      "Face Primer",
-      "Setting Powder",
-      "Setting & Finishing Spray",
-    ],
-  },
-  { group: "Eyes", departments: ["Eyeshadow", "Eye Lash Adhesive"] },
-  {
-    group: "Lips",
-    departments: ["Lipsticks", "Lipstains", "Lip Liners", "Lip Gloss", "Lip Care"],
-  },
-  {
-    group: "Skincare",
-    departments: [
-      "Face Serums",
-      "Face Moisturizer",
-      "Face Toners",
-      "Face Wash or Cleanser",
-      "Suncare and Sunscreen",
-      "Skincare",
-      "Bath & Body",
-    ],
-  },
-  {
-    group: "Tools & Accessories",
-    departments: ["Brushes", "Makeup", "Makeup Wipes & Removers"],
-  },
-];
 
 /** The grouped taxonomy, with empty departments dropped and counts attached. */
-export const departmentGroups = DEPARTMENT_GROUPS.map(({ group, departments }) => ({
-  group,
-  departments: departments
-    .map((name) => ({
-      name,
-      count: edlizerProducts.filter((p) => p.categories?.includes(name)).length,
-    }))
-    .filter((d) => d.count > 0),
-})).filter((g) => g.departments.length > 0);
+export function deriveDepartmentGroups(products: Product[]) {
+  return DEPARTMENT_GROUPS.map(({ group, departments }) => ({
+    group,
+    departments: departments
+      .map((name) => ({
+        name,
+        count: products.filter((p) => (p.categories ?? [p.category]).includes(name)).length,
+      }))
+      .filter((d) => d.count > 0),
+  })).filter((g) => g.departments.length > 0);
+}
 
 /** Brands that actually have stock listed, with their counts. */
-export const brandCounts = [
-  ...new Set(edlizerProducts.map((p) => p.brand).filter(Boolean) as string[]),
-]
-  .sort((a, b) => a.localeCompare(b))
-  .map((name) => ({
-    name,
-    count: edlizerProducts.filter((p) => p.brand === name).length,
-  }));
+export function deriveBrandCounts(products: Product[]) {
+  return [...new Set(products.map((p) => p.brand).filter(Boolean) as string[])]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({
+      name,
+      count: products.filter((p) => p.brand === name).length,
+    }));
+}
 
-export const priceBounds = {
-  min: Math.min(...edlizerProducts.map((p) => p.price)),
-  max: Math.max(...edlizerProducts.map((p) => p.price)),
-};
+export function derivePriceBounds(products: Product[]) {
+  const prices = products.map((p) => p.price);
+  return prices.length
+    ? { min: Math.min(...prices), max: Math.max(...prices) }
+    : { min: 0, max: 0 };
+}
+
+export const departmentGroups = deriveDepartmentGroups(edlizerProducts);
+export const brandCounts = deriveBrandCounts(edlizerProducts);
+export const priceBounds = derivePriceBounds(edlizerProducts);
 
 /** Look a product up by id — used by the curated ritual routines. */
 export function productById(id: string): Product | undefined {

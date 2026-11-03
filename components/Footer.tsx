@@ -214,6 +214,16 @@ export const Footer: React.FC = () => {
                   Bath & Body (1)
                 </a>
               </li>
+              <li>
+                <a href="/shop?category=Fragrance" className="hover:text-[#E3B358] transition-colors">
+                  Fragrance
+                </a>
+              </li>
+              <li>
+                <a href="/shop?category=Haircare" className="hover:text-[#E3B358] transition-colors">
+                  Haircare
+                </a>
+              </li>
             </ul>
           </div>
 

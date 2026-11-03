@@ -1,4 +1,5 @@
 import { defineField, defineType } from "sanity";
+import { departments } from "../../lib/departments";
 
 /**
  * Mirrors the `Product` interface in components/ProductCard.tsx so anything
@@ -46,31 +47,7 @@ export const product = defineType({
       of: [{ type: "string" }],
       description:
         "Must match the category names used by the shop filters, e.g. Foundation, Face Primer, Skincare.",
-      options: {
-        list: [
-          "Foundation",
-          "Face Primer",
-          "Setting Powder",
-          "Setting & Finishing Spray",
-          "Eyeshadow",
-          "Eye Lash Adhesive",
-          "Lipsticks",
-          "Lipstains",
-          "Lip Liners",
-          "Lip Gloss",
-          "Lip Care",
-          "Face Serums",
-          "Face Moisturizer",
-          "Face Toners",
-          "Face Wash or Cleanser",
-          "Suncare and Sunscreen",
-          "Skincare",
-          "Bath & Body",
-          "Brushes",
-          "Makeup",
-          "Makeup Wipes & Removers",
-        ],
-      },
+      options: { list: departments },
       validation: (r) => r.min(1).error("Pick at least one category."),
     }),
     defineField({

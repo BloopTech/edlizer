@@ -16,7 +16,8 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { Logo } from "./Logo";
-import { MegaMenu, shopCategories } from "./MegaMenu";
+import { MegaMenu, shopCategories, categoryCount } from "./MegaMenu";
+import { useStore } from "./StoreShell";
 import { useAuth } from "@/context/AuthContext";
 
 interface NavbarProps {
@@ -42,6 +43,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { details: siteDetails } = useSiteContent();
   const { user } = useAuth();
+  const { products } = useStore();
   const pathname = usePathname();
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -381,7 +383,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Navigation Accordion */}
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               <div className="text-[10px] font-bold uppercase tracking-widest text-[#a49e91] px-1 mb-1">
-                Shop 10 Beauty Categories
+                Shop {shopCategories.length} Beauty Categories
               </div>
 
               {shopCategories.map((cat) => (
@@ -397,7 +399,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span className="flex items-center gap-1.5">
                       <span>{cat.name}</span>
                       <span className="text-[10px] font-sans tabular-nums text-[#a49e91]">
-                        ({cat.count})
+                        ({categoryCount(products, cat)})
                       </span>
                     </span>
                     {cat.subcategories && cat.subcategories.length > 0 && (

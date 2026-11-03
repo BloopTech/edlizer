@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Product } from "./ProductCard";
+import { useStore } from "./StoreShell";
+import { hasPhoto } from "@/lib/products";
 import { useSiteContent } from "@/components/SiteContentProvider";
 import { allPhonesDisplay } from "@/lib/site";
 import {
@@ -21,7 +23,6 @@ import {
 
 export interface CategoryData {
   name: string;
-  count: number;
   subcategories?: string[];
   featuredImage?: string;
   badge?: string;
@@ -31,7 +32,6 @@ export interface CategoryData {
 export const shopCategories: CategoryData[] = [
   {
     name: "Bath & Body",
-    count: 1,
     subcategories: [
       "Body Lotion",
       "Body Scrub",
@@ -46,7 +46,6 @@ export const shopCategories: CategoryData[] = [
   },
   {
     name: "Brushes",
-    count: 3,
     badge: "3 STYLES",
     featuredImage:
       "/assets/products/bh-cosmetics-brush-set/1.jpeg",
@@ -54,30 +53,23 @@ export const shopCategories: CategoryData[] = [
   },
   {
     name: "Fragrance",
-    count: 0,
-    subcategories: ["Body Mist / Body Splash", "Perfumes"],
     featuredImage:
       "/assets/products/morphe-2-3in1-face-mist/1.webp",
     description: "Captivating eau de parfums and all-day sensorial body splashes.",
   },
   {
     name: "Gift Sets",
-    count: 0,
     badge: "CURATED",
     featuredImage:
       "/assets/products/studio-london-brush-set/1.png",
     description: "Luxury bundled beauty rituals and skincare starter kits for effortless gifting.",
   },
   {
-    name: "Hair Accessories",
-    count: 0,
-    featuredImage:
-      "/assets/products/simple-soothing-facial-toner/1.jpg",
-    description: "Pure mulberry silk bands, spa headbands, and vanity claw clips.",
+    name: "Haircare",
+    description: "Nourishing shampoos, conditioners, hair oils and styling essentials.",
   },
   {
     name: "Lip Care",
-    count: 2,
     badge: "POPULAR",
     subcategories: [
       "Lip Balms & Treatment",
@@ -94,7 +86,6 @@ export const shopCategories: CategoryData[] = [
   },
   {
     name: "Makeup",
-    count: 1,
     badge: "TOP BRAND SELECTION",
     subcategories: [
       "Blush",
@@ -121,14 +112,12 @@ export const shopCategories: CategoryData[] = [
   },
   {
     name: "Nails",
-    count: 0,
     featuredImage:
       "/assets/products/ienvy-eyelash-glue/1.jpg",
     description: "Nourishing cuticle oils, salon-grade nail treatments, and glossy finishes.",
   },
   {
     name: "Skincare",
-    count: 3,
     badge: "GLOW ESSENTIALS",
     subcategories: [
       "Eye Creams",
@@ -147,12 +136,30 @@ export const shopCategories: CategoryData[] = [
   },
   {
     name: "Tools & Accessories",
-    count: 0,
     featuredImage:
       "/assets/products/studio-london-brush-set/1.png",
     description: "Gua sha stones, precision beauty sponges, and compact vanity mirrors.",
   },
 ];
+
+/** Every category name a menu entry covers: itself plus its subcategories. */
+const coveredBy = (cat: CategoryData) => [cat.name, ...(cat.subcategories ?? [])];
+
+const inCategory = (product: Product, cat: CategoryData) =>
+  (product.categories ?? [product.category]).some((c) => coveredBy(cat).includes(c));
+
+/** Live product count for a menu entry, so a category filled from the Studio
+ *  never reads "(0)". */
+export function categoryCount(products: Product[], cat: CategoryData): number {
+  return products.filter((p) => inCategory(p, cat)).length;
+}
+
+/** The entry's spotlight photo: one of its own photographed products when it
+ *  has any, otherwise the supplied editorial image. */
+function categoryImage(products: Product[], cat: CategoryData): string | undefined {
+  const own = products.find((p) => inCategory(p, cat) && hasPhoto(p));
+  return own?.image ?? cat.featuredImage;
+}
 
 interface MegaMenuProps {
   activeMenu: string | null;
@@ -168,6 +175,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
   onSelectCategory,
 }) => {
   const { details: siteDetails } = useSiteContent();
+  const { products } = useStore();
   const [hoveredCategory, setHoveredCategory] = useState<CategoryData>(
     shopCategories[6] // Default to Makeup
   );
@@ -239,7 +247,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
                             isSelected ? "text-[#C58E2A]" : "text-[#a49e91]"
                           }`}
                         >
-                          ({cat.count})
+                          ({categoryCount(products, cat)})
                         </span>
                         <ChevronRight
                           className={`w-3.5 h-3.5 transition-transform ${
@@ -312,7 +320,10 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
                   </div>
                   <Link
                     href="/shop"
-                    onClick={onClose}
+                    onClick={() => {
+                      onSelectCategory?.(hoveredCategory.name);
+                      onClose();
+                    }}
                     className="inline-flex items-center gap-1.5 bg-[#171512] text-white text-[11px] font-bold uppercase tracking-wider px-4 py-2 rounded-full hover:bg-[#C58E2A] transition-colors"
                   >
                     <span>Browse Collection</span>
@@ -401,7 +412,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
               {/* Visual Campaign Banner */}
               <div className="relative rounded-2xl overflow-hidden aspect-video group border border-[#e6e0d3]">
                 <img
-                  src={hoveredCategory.featuredImage || "/assets/products/creme-shop-banana-powder/1.webp"}
+                  src={categoryImage(products, hoveredCategory) || "/assets/products/creme-shop-banana-powder/1.webp"}
                   alt={hoveredCategory.name}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
