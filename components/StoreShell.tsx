@@ -18,6 +18,7 @@ import { SearchModal } from "./SearchModal";
 import { AuthModal } from "./AuthModal";
 import { Product } from "./ProductCard";
 import { edlizerProducts } from "@/lib/products";
+import { defaultOption, normalizeOptions, withOption } from "@/lib/options";
 import { client } from "@/sanity/client";
 import { allProductsQuery } from "@/sanity/queries";
 
@@ -38,8 +39,8 @@ interface StoreValue {
   openCart: () => void;
   openSearch: () => void;
   openAuth: () => void;
-  updateQuantity: (id: string, delta: number) => void;
-  removeItem: (id: string) => void;
+  updateQuantity: (id: string, size: string, delta: number) => void;
+  removeItem: (id: string, size: string) => void;
   clearCart: () => void;
   subtotal: number;
   /** Sends the shopper to /shop filtered by department. */
@@ -132,10 +133,17 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [cartItems, wishlistIds]);
 
-  const catalogue = sanityProducts.length > 0 ? sanityProducts : edlizerProducts;
+  const catalogue = useMemo(
+    () => (sanityProducts.length > 0 ? sanityProducts : edlizerProducts).map(normalizeOptions),
+    [sanityProducts]
+  );
 
   const addToCart = useCallback(
-    (product: Product, quantity = 1, size = "Standard") => {
+    (product: Product, quantity = 1, chosenSize?: string) => {
+      // A product with sizes is always bought in one of them, at that size's
+      // price — so the bag, subtotal and checkout need no size logic of their own.
+      const size = chosenSize ?? defaultOption(product) ?? "Standard";
+      const bought = withOption(product, size);
       setCartItems((prev) => {
         const idx = prev.findIndex(
           (item) => item.product.id === product.id && item.size === size
@@ -145,25 +153,28 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
           next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
           return next;
         }
-        return [...prev, { product, quantity, size }];
+        return [...prev, { product: bought, quantity, size }];
       });
       setIsCartOpen(true);
     },
     []
   );
 
-  const updateQuantity = useCallback((id: string, delta: number) => {
+  // Lines are keyed by product and size: two sizes of one product are two lines.
+  const updateQuantity = useCallback((id: string, size: string, delta: number) => {
     setCartItems((prev) =>
       prev.flatMap((item) => {
-        if (item.product.id !== id) return [item];
+        if (item.product.id !== id || item.size !== size) return [item];
         const quantity = item.quantity + delta;
         return quantity > 0 ? [{ ...item, quantity }] : [];
       })
     );
   }, []);
 
-  const removeItem = useCallback((id: string) => {
-    setCartItems((prev) => prev.filter((item) => item.product.id !== id));
+  const removeItem = useCallback((id: string, size: string) => {
+    setCartItems((prev) =>
+      prev.filter((item) => item.product.id !== id || item.size !== size)
+    );
   }, []);
 
   const toggleWishlist = useCallback((product: Product) => {

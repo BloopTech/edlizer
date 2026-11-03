@@ -23,7 +23,9 @@ const productFields = groq`
   "image": coalesce(image.asset->url, "/assets/products/placeholder.svg"),
   "gallery": gallery[].asset->url,
   description,
-  sizes
+  sizes,
+  // Per-size price and stock; lib/options.ts fills any blanks from the product.
+  "options": options[]{ name, price, originalPrice, stockCount }
 `;
 
 /** Every product with at least a name and a price. Photography is optional —

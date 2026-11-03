@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Product } from "./ProductCard";
+import { defaultOption, hasPriceRange, withOption } from "@/lib/options";
 import {
   X,
   Star,
@@ -41,9 +42,13 @@ const QuickViewDialog: React.FC<
   isWishlisted = false,
 }) => {
   const [selectedSize, setSelectedSize] = useState<string>(
-    product.sizes?.[0] ?? "Standard"
+    defaultOption(product) ?? "Standard"
   );
   const [quantity, setQuantity] = useState<number>(1);
+  // Price and stock follow the chosen size.
+  const shown = withOption(product, selectedSize);
+  const soldOut = shown.stockCount <= 0;
+  const showOptionPrices = hasPriceRange(product);
   const [selectedImage, setSelectedImage] = useState<string>(product.image);
 
   // The product's own photography — no filler. Duplicates are dropped so a
@@ -56,7 +61,14 @@ const QuickViewDialog: React.FC<
     if (quantity > 1) setQuantity(quantity - 1);
   };
   const handleInc = () => {
-    setQuantity(quantity + 1);
+    if (quantity < shown.stockCount) setQuantity(quantity + 1);
+  };
+
+  const chooseSize = (size: string) => {
+    setSelectedSize(size);
+    // Keep the quantity within what that size has in stock.
+    const stock = withOption(product, size).stockCount;
+    setQuantity((q) => Math.max(1, Math.min(q, stock)));
   };
 
   return (
@@ -170,11 +182,11 @@ const QuickViewDialog: React.FC<
               {/* Pricing */}
               <div className="pt-2 flex items-baseline gap-3">
                 <span className="font-display font-semibold text-2xl text-[#171512]">
-                  GHS {product.price.toFixed(2)}
+                  GHS {shown.price.toFixed(2)}
                 </span>
-                {product.originalPrice && (
+                {shown.originalPrice && (
                   <span className="text-base text-[#a49e91] line-through font-sans">
-                    GHS {product.originalPrice.toFixed(2)}
+                    GHS {shown.originalPrice.toFixed(2)}
                   </span>
                 )}
                 {product.discountBadge && (
@@ -191,13 +203,17 @@ const QuickViewDialog: React.FC<
               <div className="bg-[#f7f4ee] p-3 rounded-xl border border-[#e6e0d3] space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-[#c06a1c] font-semibold">
-                    Hurry up, only {product.stockCount} items left in stock!
+                    {soldOut
+                      ? product.options
+                        ? "This size is out of stock"
+                        : "Out of stock"
+                      : `Hurry up, only ${shown.stockCount} items left in stock!`}
                   </span>
                 </div>
                 <div className="w-full bg-[#efe9de] h-1.5 rounded-full overflow-hidden">
                   <div
                     className="bg-[#2f8f5c] h-full rounded-full"
-                    style={{ width: `${Math.min(100, product.stockCount * 20)}%` }}
+                    style={{ width: `${Math.min(100, shown.stockCount * 20)}%` }}
                   />
                 </div>
               </div>
@@ -208,20 +224,26 @@ const QuickViewDialog: React.FC<
                 <label className="text-xs font-semibold uppercase tracking-wider text-[#6f6a60] block mb-2">
                   Size: <span className="text-[#171512]">{selectedSize}</span>
                 </label>
-                <div className="flex gap-2">
-                  {product.sizes.map((size) => (
+                <div className="flex flex-wrap gap-2">
+                  {product.sizes.map((size) => {
+                    const option = withOption(product, size);
+                    return (
                     <button
                       key={size}
-                      onClick={() => setSelectedSize(size)}
+                      onClick={() => chooseSize(size)}
                       className={`px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                         selectedSize === size
                           ? "bg-[#171512] text-white"
                           : "bg-white text-[#201c17] border border-[#e6e0d3] hover:border-[#b58124]"
-                      }`}
+                      } ${option.stockCount <= 0 ? "line-through opacity-60" : ""}`}
                     >
                       {size}
+                      {showOptionPrices && (
+                        <span className="font-normal opacity-70"> · GHS {option.price}</span>
+                      )}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
               )}
@@ -250,11 +272,12 @@ const QuickViewDialog: React.FC<
 
                   {/* Add to Cart Button */}
                   <button
+                    disabled={soldOut}
                     onClick={() => {
                       onAddToCart(product, quantity, selectedSize);
                       onClose();
                     }}
-                    className="flex-1 bg-white hover:bg-[#f7f4ee] border-2 border-[#171512] text-[#171512] font-semibold text-xs uppercase tracking-widest py-3 px-6 rounded-full transition-colors"
+                    className="disabled:opacity-40 disabled:cursor-not-allowed flex-1 bg-white hover:bg-[#f7f4ee] border-2 border-[#171512] text-[#171512] font-semibold text-xs uppercase tracking-widest py-3 px-6 rounded-full transition-colors"
                   >
                     Add To Cart
                   </button>
@@ -262,11 +285,12 @@ const QuickViewDialog: React.FC<
 
                 {/* Buy It Now Button */}
                 <button
+                  disabled={soldOut}
                   onClick={() => {
                     onBuyNow(product, quantity, selectedSize);
                     onClose();
                   }}
-                  className="w-full bg-[#171512] hover:bg-[#b58124] text-white font-semibold text-xs uppercase tracking-widest py-3.5 px-6 rounded-full transition-colors shadow-md"
+                  className="disabled:opacity-40 disabled:cursor-not-allowed w-full bg-[#171512] hover:bg-[#b58124] text-white font-semibold text-xs uppercase tracking-widest py-3.5 px-6 rounded-full transition-colors shadow-md"
                 >
                   Buy It Now
                 </button>

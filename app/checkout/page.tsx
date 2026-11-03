@@ -266,14 +266,14 @@ export default function CheckoutPage() {
                     )}
 
                     <div className="flex items-center gap-2 mt-2">
-                      <button type="button" onClick={() => updateQuantity(item.product.id, -1)} aria-label="Decrease quantity" className="w-6 h-6 rounded-full border border-[#e6e0d3] bg-white flex items-center justify-center hover:border-[#C58E2A] transition-colors">
+                      <button type="button" onClick={() => updateQuantity(item.product.id, item.size, -1)} aria-label="Decrease quantity" className="w-6 h-6 rounded-full border border-[#e6e0d3] bg-white flex items-center justify-center hover:border-[#C58E2A] transition-colors">
                         <Minus className="w-3 h-3" />
                       </button>
                       <span className="text-[13px] tabular-nums w-5 text-center">{item.quantity}</span>
-                      <button type="button" onClick={() => updateQuantity(item.product.id, 1)} aria-label="Increase quantity" className="w-6 h-6 rounded-full border border-[#e6e0d3] bg-white flex items-center justify-center hover:border-[#C58E2A] transition-colors">
+                      <button type="button" onClick={() => updateQuantity(item.product.id, item.size, 1)} aria-label="Increase quantity" className="w-6 h-6 rounded-full border border-[#e6e0d3] bg-white flex items-center justify-center hover:border-[#C58E2A] transition-colors">
                         <Plus className="w-3 h-3" />
                       </button>
-                      <button type="button" onClick={() => removeItem(item.product.id)} aria-label={`Remove ${item.product.name}`} className="ml-auto text-[#a49e91] hover:text-[#c72f5e] transition-colors">
+                      <button type="button" onClick={() => removeItem(item.product.id, item.size)} aria-label={`Remove ${item.product.name}`} className="ml-auto text-[#a49e91] hover:text-[#c72f5e] transition-colors">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>

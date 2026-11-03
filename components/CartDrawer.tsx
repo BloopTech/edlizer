@@ -25,8 +25,8 @@ interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   items: CartItem[];
-  onUpdateQuantity: (id: string, delta: number) => void;
-  onRemoveItem: (id: string) => void;
+  onUpdateQuantity: (id: string, size: string, delta: number) => void;
+  onRemoveItem: (id: string, size: string) => void;
   onCheckout: () => void;
 }
 
@@ -172,7 +172,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {item.product.name}
                         </h5>
                         <button
-                          onClick={() => onRemoveItem(item.product.id)}
+                          onClick={() => onRemoveItem(item.product.id, item.size)}
                           className="text-[#a49e91] hover:text-[#d0263c] transition-colors p-1"
                           title="Remove item"
                         >
@@ -180,7 +180,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         </button>
                       </div>
                       <div className="text-[11px] text-[#6f6a60]">
-                        Size: {item.size} • {item.product.category}
+                        {item.size !== "Standard" && <>Size: {item.size} • </>}
+                        {item.product.category}
                       </div>
                     </div>
 
@@ -188,7 +189,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       {/* Stepper */}
                       <div className="inline-flex items-center border border-[#e6e0d3] rounded-full bg-white px-2 py-0.5">
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, -1)}
+                          onClick={() => onUpdateQuantity(item.product.id, item.size, -1)}
                           className="p-1 text-[#6f6a60] hover:text-[#171512]"
                         >
                           <Minus className="w-3 h-3" />
@@ -197,7 +198,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => onUpdateQuantity(item.product.id, 1)}
+                          onClick={() => onUpdateQuantity(item.product.id, item.size, 1)}
                           className="p-1 text-[#6f6a60] hover:text-[#171512]"
                         >
                           <Plus className="w-3 h-3" />

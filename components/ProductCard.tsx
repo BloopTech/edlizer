@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Star, Eye, Heart, ArrowLeftRight, Check, ShoppingBag, Flame } from "lucide-react";
+import { hasPriceRange } from "@/lib/options";
 
 export interface Product {
   id: string;
@@ -27,7 +28,17 @@ export interface Product {
   /** Extra shots shown as thumbnails in quick view. */
   gallery?: string[];
   description?: string;
+  /** Option names, in order. Kept in step with `options` by normalizeOptions. */
   sizes?: string[];
+  /** Sizes or shades, each with its own price and stock (see lib/options.ts). */
+  options?: ProductOption[];
+}
+
+export interface ProductOption {
+  name: string;
+  price?: number;
+  originalPrice?: number;
+  stockCount?: number;
 }
 
 interface ProductCardProps {
@@ -50,6 +61,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // Several sizes: let the shopper pick one rather than guessing for them.
+    if ((product.options?.length ?? 0) > 1 && onQuickView) {
+      onQuickView(product);
+      return;
+    }
     setAddedAnimation(true);
     onAddToCart?.(product);
     setTimeout(() => setAddedAnimation(false), 1500);
@@ -213,7 +229,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 product.originalPrice ? "text-[#d0263c]" : "text-[#201c17]"
               }`}
             >
-              GHS {product.price.toFixed(2)}
+              {hasPriceRange(product) && "From "}GHS {product.price.toFixed(2)}
             </span>
             {product.originalPrice && (
               <span className="text-xs text-[#a49e91] line-through font-sans">
