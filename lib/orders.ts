@@ -290,13 +290,46 @@ export async function confirmPayment(reference: string): Promise<PaymentOutcome>
   return { state: "pending", reference, message: "Your payment hasn't been completed yet." };
 }
 
-/** True when a webhook really came from Paystack: an HMAC-SHA512 of the
- *  raw body, keyed with the secret key. */
-export function isPaystackSignature(rawBody: string, signature: string | null) {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-  if (!key || !signature) return false;
-  const expected = createHmac("sha512", key).update(rawBody).digest("hex");
-  const a = Buffer.from(expected);
-  const b = Buffer.from(signature);
-  return a.length === b.length && timingSafeEqual(a, b);
+const hexEquals = (expected: Buffer, hex: string) =>
+  /^[0-9a-f]{128}$/.test(hex) && timingSafeEqual(expected, Buffer.from(hex, "hex"));
+
+/**
+ * True when a webhook really came from Paystack. Two schemes are accepted:
+ *
+ * - `Paystack-Signature: t=<unix>,v1=<whk_id>:<hex>[,v1=…]` — the current
+ *   one. HMAC-SHA512 of `t.` + raw body, keyed with the webhook signing
+ *   secret (whsec_…, from Developers → API configuration), set as
+ *   PAYSTACK_WEBHOOK_SECRET. Rejected if `t` is more than 5 minutes off.
+ * - `x-paystack-signature: <hex>` — the older one, still sent while the
+ *   account has a secret key: HMAC-SHA512 of the raw body, keyed with
+ *   PAYSTACK_SECRET_KEY.
+ */
+export function isPaystackSignature(
+  rawBody: Buffer,
+  headers: { signature: string | null; legacySignature: string | null }
+) {
+  const signingSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  if (signingSecret && headers.signature) {
+    let t: number | null = null;
+    const signatures: string[] = [];
+    for (const part of headers.signature.split(",")) {
+      const i = part.indexOf("=");
+      if (i === -1) continue;
+      const key = part.slice(0, i).trim();
+      const value = part.slice(i + 1).trim();
+      if (key === "t" && /^[0-9]+$/.test(value)) t = Number(value);
+      if (key === "v1" && value.includes(":")) signatures.push(value.slice(value.indexOf(":") + 1));
+    }
+    if (t !== null && Math.abs(Date.now() / 1000 - t) <= 300) {
+      const expected = createHmac("sha512", signingSecret).update(`${t}.`).update(rawBody).digest();
+      if (signatures.some((hex) => hexEquals(expected, hex))) return true;
+    }
+  }
+
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (secretKey && headers.legacySignature) {
+    const expected = createHmac("sha512", secretKey).update(rawBody).digest();
+    if (hexEquals(expected, headers.legacySignature)) return true;
+  }
+  return false;
 }
