@@ -8,12 +8,13 @@
  * what the customer is charged.
  */
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { createClient } from "next-sanity";
-import { groq } from "next-sanity";
+import { after } from "next/server";
+import { createClient, groq } from "next-sanity";
 import { apiVersion, dataset, projectId } from "@/sanity/env";
 import { getSiteContent } from "@/sanity/content";
 import { normalizeOptions } from "@/lib/options";
 import type { Product } from "@/components/ProductCard";
+import { sendOrderEmails, type OrderForEmail } from "@/lib/order-emails";
 
 const PAYSTACK_API = "https://api.paystack.co";
 
@@ -149,7 +150,7 @@ export async function placeOrder(req: CheckoutRequest, origin: string) {
     throw new CheckoutError("Online payment isn't available right now. Please choose cash on delivery or contact us.", 503);
   }
 
-  await writeClient().create({
+  const order: OrderForEmail & { _type: "order"; createdAt: string } = {
     _id: orderId(reference),
     _type: "order",
     reference,
@@ -161,9 +162,16 @@ export async function placeOrder(req: CheckoutRequest, origin: string) {
     items: priced.items.map((i) => ({ _key: randomBytes(6).toString("hex"), _type: "orderItem", ...i })),
     subtotal: priced.subtotal,
     total: priced.total,
-  });
+  };
+  await writeClient().create(order);
 
-  if (req.payment === "cash") return { reference, total: priced.total };
+  if (req.payment === "cash") {
+    // A cash order is final now, so tell the shop and the customer — after
+    // the response, so the customer isn't kept waiting on email.
+    after(() => sendOrderEmails(order));
+    return { reference, total: priced.total };
+  }
+  // Online orders are emailed once Paystack confirms the payment.
 
   const res = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
     method: "POST",
@@ -205,12 +213,7 @@ export type PaymentOutcome =
   | { state: "pending" | "failed"; reference: string; message: string }
   | { state: "unknown"; reference: string };
 
-interface StoredOrder {
-  reference: string;
-  status: string;
-  total: number;
-  customer?: { email?: string };
-}
+type StoredOrder = OrderForEmail & { _rev: string };
 
 /**
  * Asks Paystack what happened to a payment and records it on the order.
@@ -224,7 +227,7 @@ export async function confirmPayment(reference: string): Promise<PaymentOutcome>
 
   const sanity = writeClient();
   const order = await sanity.fetch<StoredOrder | null>(
-    groq`*[_id == $id][0]{ reference, status, total, customer }`,
+    groq`*[_id == $id][0]`,
     { id: orderId(reference) }
   );
   if (!order) return { state: "unknown", reference };
@@ -259,18 +262,22 @@ export async function confirmPayment(reference: string): Promise<PaymentOutcome>
       await sanity.patch(orderId(reference)).set({ status: "failed", payment: { gatewayResponse: "Amount did not match the order" } }).commit();
       return { state: "failed", reference, message: "The amount paid didn't match your order. Please contact us." };
     }
-    await sanity
-      .patch(orderId(reference))
-      .set({
-        status: "paid",
-        payment: {
-          paidAt: tx.paid_at ?? new Date().toISOString(),
-          channel: tx.channel === "mobile_money" ? "Mobile Money" : tx.channel === "card" ? "Card" : tx.channel,
-          amountPaid: tx.amount / 100,
-          gatewayResponse: tx.gateway_response,
-        },
-      })
-      .commit();
+    const payment = {
+      paidAt: tx.paid_at ?? new Date().toISOString(),
+      channel: tx.channel === "mobile_money" ? "Mobile Money" : tx.channel === "card" ? "Card" : tx.channel,
+      amountPaid: tx.amount / 100,
+      gatewayResponse: tx.gateway_response,
+    };
+    try {
+      // Only succeeds if nobody changed the order since it was read, so when
+      // the return page and the webhook arrive together, exactly one of them
+      // records the payment and sends the emails.
+      await sanity.patch(orderId(reference)).ifRevisionId(order._rev).set({ status: "paid", payment }).commit();
+      after(() => sendOrderEmails({ ...order, status: "paid", payment }));
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode !== 409) throw error;
+      // The other request got there first; nothing left to do.
+    }
     return { state: "paid", reference, total: order.total, email: order.customer?.email };
   }
 
