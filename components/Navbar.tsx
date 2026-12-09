@@ -13,12 +13,10 @@ import {
   Menu as MenuIcon,
   X,
   ChevronDown,
-  User as UserIcon,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { MegaMenu, shopCategories, categoryCount } from "./MegaMenu";
 import { useStore } from "./StoreShell";
-import { useAuth } from "@/context/AuthContext";
 
 interface NavbarProps {
   cartCount?: number;
@@ -26,7 +24,6 @@ interface NavbarProps {
   onOpenCart?: () => void;
   onOpenWishlist?: () => void;
   onOpenSearch?: () => void;
-  onOpenAuth?: () => void;
   onAddToCart?: (product: Product) => void;
   onSelectCategory?: (category: string) => void;
 }
@@ -37,12 +34,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCart,
   onOpenWishlist,
   onOpenSearch,
-  onOpenAuth,
   onAddToCart,
   onSelectCategory,
 }) => {
   const { details: siteDetails } = useSiteContent();
-  const { user } = useAuth();
   const { products } = useStore();
   const pathname = usePathname();
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
@@ -269,30 +264,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="hidden xl:inline text-[12px] font-sans">Search</span>
                 </button>
 
-                {/* User Account / Sign In */}
-                <button
-                  onClick={onOpenAuth}
-                  className={`p-2 rounded-full transition-colors duration-300 flex items-center gap-1.5 text-xs uppercase font-medium tracking-wider ${iconButtonClass}`}
-                  title={user ? "My Account" : "Sign In"}
-                >
-                  {user ? (
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-6 h-6 rounded-full bg-[#C58E2A] text-[#171512] font-bold text-[11px] flex items-center justify-center">
-                        {user.user_metadata?.full_name
-                          ? user.user_metadata.full_name.charAt(0).toUpperCase()
-                          : user.email?.charAt(0).toUpperCase()}
-                      </div>
-                      <span className="hidden xl:inline text-[12px] font-sans truncate max-w-20">
-                        {user.user_metadata?.full_name?.split(" ")[0] || "Account"}
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      <UserIcon className="w-5 h-5 stroke-[1.5]" />
-                      <span className="hidden xl:inline text-[12px] font-sans">Sign In</span>
-                    </>
-                  )}
-                </button>
 
                 {/* Wishlist */}
                 <button
@@ -432,20 +403,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               ))}
 
               <div className="pt-4 space-y-2 text-xs uppercase font-semibold tracking-wider">
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenAuth?.();
-                  }}
-                  className="w-full text-left py-2 text-[#201c17] hover:text-[#C58E2A] flex items-center gap-2"
-                >
-                  <UserIcon className="w-4 h-4 text-[#C58E2A]" />
-                  <span>
-                    {user
-                      ? `Account (${user.user_metadata?.full_name || user.email})`
-                      : "Sign In / Register"}
-                  </span>
-                </button>
                 <Link
                   href="/beauty-ritual"
                   onClick={() => setMobileMenuOpen(false)}

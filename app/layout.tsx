@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { AuthProvider } from "@/context/AuthContext";
 import { StoreShell } from "@/components/StoreShell";
 import { SiteContentProvider } from "@/components/SiteContentProvider";
 import { getSiteContent } from "@/sanity/content";
@@ -29,11 +28,9 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full flex flex-col font-sans bg-[#ffffff] text-[#201c17]">
         <SiteContentProvider content={content}>
-          <AuthProvider>
             {/* Navigation, footer, bag, search and every overlay live in the shell
                 so each route shares one instance of them. */}
             <StoreShell>{children}</StoreShell>
-          </AuthProvider>
         </SiteContentProvider>
       </body>
     </html>

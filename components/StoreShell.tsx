@@ -15,7 +15,6 @@ import { Footer } from "./Footer";
 import { CartDrawer, CartItem } from "./CartDrawer";
 import { QuickViewModal } from "./QuickViewModal";
 import { SearchModal } from "./SearchModal";
-import { AuthModal } from "./AuthModal";
 import { Product } from "./ProductCard";
 import { edlizerProducts } from "@/lib/products";
 import { defaultOption, normalizeOptions, withOption } from "@/lib/options";
@@ -38,7 +37,6 @@ interface StoreValue {
   openQuickView: (product: Product) => void;
   openCart: () => void;
   openSearch: () => void;
-  openAuth: () => void;
   updateQuantity: (id: string, size: string, delta: number) => void;
   removeItem: (id: string, size: string) => void;
   clearCart: () => void;
@@ -95,7 +93,6 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   /**
    * The bag and wishlist survive a refresh or a hard navigation. Storage can
@@ -212,7 +209,6 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
       openQuickView: setQuickViewProduct,
       openCart: () => setIsCartOpen(true),
       openSearch: () => setIsSearchOpen(true),
-      openAuth: () => setIsAuthOpen(true),
       updateQuantity,
       removeItem,
       clearCart,
@@ -245,7 +241,6 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
           onOpenCart={() => setIsCartOpen(true)}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenWishlist={() => setIsCartOpen(true)}
-          onOpenAuth={() => setIsAuthOpen(true)}
           onAddToCart={(product) => addToCart(product)}
           onSelectCategory={goToDepartment}
         />
@@ -286,7 +281,6 @@ export const StoreShell: React.FC<{ children: React.ReactNode }> = ({
         products={catalogue}
       />
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </StoreContext.Provider>
   );
 };
