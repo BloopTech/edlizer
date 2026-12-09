@@ -12,17 +12,21 @@ import {
   Check,
   ArrowLeft,
   Smartphone,
-  CreditCard,
   Banknote,
+  Loader2,
 } from "lucide-react";
 import { useStore } from "@/components/StoreShell";
 import { useSiteContent } from "@/components/SiteContentProvider";
 import { allPhonesDisplay } from "@/lib/site";
 
 const PAYMENT = [
-  { id: "momo", label: "Mobile Money", note: "MTN, Telecel or AirtelTigo", icon: Smartphone },
-  { id: "card", label: "Card", note: "Visa or Mastercard", icon: CreditCard },
-  { id: "cash", label: "Cash on delivery", note: "Accra deliveries only", icon: Banknote },
+  {
+    id: "paystack",
+    label: "Pay now — Mobile Money or card",
+    note: "MTN, Telecel, AirtelTigo, Visa or Mastercard, securely through Paystack",
+    icon: Smartphone,
+  },
+  { id: "cash", label: "Cash on delivery", note: "Accra deliveries and store pickup only", icon: Banknote },
 ] as const;
 
 export default function CheckoutPage() {
@@ -32,6 +36,8 @@ export default function CheckoutPage() {
   const [delivery, setDelivery] = useState<string>(DELIVERY[0].id);
   const [payment, setPayment] = useState<string>(PAYMENT[0].id);
   const [placed, setPlaced] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -47,15 +53,42 @@ export default function CheckoutPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
-  const handlePlace = (e: React.FormEvent) => {
+  // Cash is only collected by the Accra rider or in store.
+  const cashAllowed = delivery !== "nationwide";
+  const paymentMethod = payment === "cash" && !cashAllowed ? "paystack" : payment;
+
+  const handlePlace = async (e: React.FormEvent) => {
     e.preventDefault();
-    // No payment gateway is connected yet, so the order is confirmed locally and
-    // the shop follows up to take payment. Wiring a provider in means replacing
-    // this handler only.
-    const reference = `EDL-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-    setPlaced(reference);
-    clearCart();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setSubmitting(true);
+    setError(null);
+    try {
+      // Only what is being bought goes to the server; it prices the order
+      // itself from Sanity.
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cartItems.map((i) => ({ id: i.product.id, size: i.size, quantity: i.quantity })),
+          delivery,
+          payment: paymentMethod,
+          customer: form,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+
+      if (data.paymentUrl) {
+        // On to Paystack. The bag is kept until the payment is confirmed.
+        window.location.assign(data.paymentUrl);
+        return;
+      }
+      setPlaced(data.reference);
+      clearCart();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    }
+    setSubmitting(false);
   };
 
   const fieldClass =
@@ -77,8 +110,9 @@ export default function CheckoutPage() {
           <p className="text-[15px] text-[#6f6a60] font-light leading-relaxed mt-4">
             Your reference is{" "}
             <span className="font-medium text-[#171512] tabular-nums">{placed}</span>.
-            We will message you on {allPhonesDisplay(siteDetails)} to confirm payment
-            and delivery — usually within the hour during opening times.
+            We will call or WhatsApp you from {allPhonesDisplay(siteDetails)} to confirm
+            delivery — usually within the hour during opening times. Please have
+            the cash ready when your order arrives.
           </p>
 
           <div className="mt-10 flex flex-wrap justify-center gap-4">
@@ -219,26 +253,33 @@ export default function CheckoutPage() {
           <section>
             <h2 className="font-display text-2xl text-[#171512] mb-6">Payment</h2>
             <div className="space-y-3">
-              {PAYMENT.map(({ id, label, note, icon: Icon }) => (
+              {PAYMENT.map(({ id, label, note, icon: Icon }) => {
+                const disabled = id === "cash" && !cashAllowed;
+                return (
                 <label
                   key={id}
-                  className={`flex items-center gap-4 rounded-xl border p-4 cursor-pointer transition-colors ${
-                    payment === id ? "border-[#171512] bg-[#f7f4ee]" : "border-[#e6e0d3] hover:border-[#C58E2A]"
+                  className={`flex items-center gap-4 rounded-xl border p-4 transition-colors ${
+                    disabled
+                      ? "border-[#e6e0d3] opacity-50 cursor-not-allowed"
+                      : paymentMethod === id
+                        ? "border-[#171512] bg-[#f7f4ee] cursor-pointer"
+                        : "border-[#e6e0d3] hover:border-[#C58E2A] cursor-pointer"
                   }`}
                 >
-                  <input type="radio" name="payment" value={id} checked={payment === id} onChange={() => setPayment(id)} className="accent-[#171512] w-4 h-4" />
+                  <input type="radio" name="payment" value={id} disabled={disabled} checked={paymentMethod === id} onChange={() => setPayment(id)} className="accent-[#171512] w-4 h-4" />
                   <Icon className="w-4 h-4 text-[#C58E2A]" strokeWidth={1.75} />
                   <div className="flex-1">
                     <div className="text-[14px] font-medium text-[#171512]">{label}</div>
                     <div className="text-[12.5px] text-[#6f6a60] font-light">{note}</div>
                   </div>
                 </label>
-              ))}
+                );
+              })}
             </div>
             <p className="text-[12.5px] text-[#a49e91] font-light mt-4 leading-relaxed">
-              No payment is taken on this page. We confirm your order first, then
-              send payment details on WhatsApp — so nothing leaves your account
-              before we have confirmed stock.
+              {paymentMethod === "paystack"
+                ? "You'll be taken to Paystack's secure page to pay, then brought back here. We never see your card or MoMo PIN."
+                : "Pay the rider in cash when your order arrives, or pay in store when you collect."}
             </p>
           </section>
         </div>
@@ -305,11 +346,23 @@ export default function CheckoutPage() {
               </div>
             </dl>
 
+            {error && (
+              <p role="alert" className="mt-5 rounded-xl bg-[#c72f5e]/10 text-[#c72f5e] text-[13px] px-4 py-3 leading-relaxed">
+                {error}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="w-full mt-6 bg-[#171512] hover:bg-[#C58E2A] hover:text-[#171512] text-white transition-colors duration-300 text-[11px] font-bold uppercase tracking-[0.2em] py-4 rounded-full"
+              disabled={submitting}
+              className="w-full mt-6 inline-flex items-center justify-center gap-2 bg-[#171512] hover:bg-[#C58E2A] hover:text-[#171512] disabled:opacity-60 disabled:pointer-events-none text-white transition-colors duration-300 text-[11px] font-bold uppercase tracking-[0.2em] py-4 rounded-full"
             >
-              Place order
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {submitting
+                ? "Placing order…"
+                : paymentMethod === "paystack"
+                  ? `Pay GHS ${total.toFixed(2)}`
+                  : "Place order"}
             </button>
 
             <div className="mt-5 space-y-2.5 text-[12px] text-[#6f6a60] font-light">

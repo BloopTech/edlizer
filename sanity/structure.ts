@@ -18,9 +18,41 @@ export const structure: StructureResolver = (S) => {
       .schemaType(type)
       .child(S.document().schemaType(type).documentId(type).title(title));
 
+  /** Orders in one status, newest first. */
+  const orders = (title: string, filter: string) =>
+    S.listItem()
+      .id(title.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase())
+      .title(title)
+      .child(
+        S.documentList()
+          .title(title)
+          .schemaType("order")
+          .filter(`_type == "order" && ${filter}`)
+          .defaultOrdering([{ field: "createdAt", direction: "desc" }])
+      );
+
   return S.list()
     .title("Edlizer Beauty")
     .items([
+      S.listItem()
+        .id("orders")
+        .title("Orders")
+        .schemaType("order")
+        .child(
+          S.list()
+            .title("Orders")
+            .items([
+              orders("To deliver", 'status in ["paid", "cash_on_delivery"]'),
+              orders("Delivered", 'status == "delivered"'),
+              orders("Awaiting payment", 'status == "awaiting_payment"'),
+              orders("Failed or cancelled", 'status in ["failed", "cancelled"]'),
+              S.divider(),
+              orders("All orders", "true"),
+            ])
+        ),
+
+      S.divider(),
+
       singleton("siteSettings", "Store details"),
       singleton("homepage", "Homepage"),
       singleton("shopInfo", "Delivery & FAQs"),
